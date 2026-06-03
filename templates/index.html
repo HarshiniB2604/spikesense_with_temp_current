@@ -377,7 +377,7 @@ body {
 /* Sensor cards */
 .sensor-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr;
   gap: 14px;
   margin-bottom: 20px;
 }
@@ -1157,18 +1157,12 @@ input[type=range] {
 
 /* Responsive adjustments to prevent text and container overflow */
 @media (max-width: 1200px) {
-  .sensor-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
   .graph-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 
 @media (max-width: 900px) {
-  .sensor-grid {
-    grid-template-columns: 1fr;
-  }
   .graph-grid {
     grid-template-columns: 1fr;
   }
@@ -1320,40 +1314,6 @@ input[type=range] {
         <div class="s-status-row">
           <span class="sensor-tag live">● Live</span>
           <span style="font-size:11px; color:var(--text3)" id="rmsRange">0 – 500</span>
-        </div>
-      </div>
-
-      <!-- Temperature -->
-      <div class="sensor-card">
-        <div class="s-label">
-          <div class="s-dot" style="background:#D97706"></div>
-          Temperature
-        </div>
-        <div class="s-val" id="tempVal" style="color:var(--text3)">— —</div>
-        <div class="s-unit">degrees Celsius</div>
-        <div class="s-bar-track">
-          <div class="s-bar-fill" id="tempBar" style="background:#D97706; width:0%"></div>
-        </div>
-        <div class="s-status-row">
-          <span class="sensor-tag wait" id="tempTag">⏳ Awaiting sensor</span>
-          <span style="font-size:11px; color:var(--text3)">DS18B20</span>
-        </div>
-      </div>
-
-      <!-- Current -->
-      <div class="sensor-card">
-        <div class="s-label">
-          <div class="s-dot" style="background:#7C3AED"></div>
-          Current Draw
-        </div>
-        <div class="s-val" id="currVal" style="color:var(--text3)">— —</div>
-        <div class="s-unit">amperes</div>
-        <div class="s-bar-track">
-          <div class="s-bar-fill" id="currBar" style="background:#7C3AED; width:0%"></div>
-        </div>
-        <div class="s-status-row">
-          <span class="sensor-tag wait" id="currTag">⏳ Awaiting sensor</span>
-          <span style="font-size:11px; color:var(--text3)">ACS712</span>
         </div>
       </div>
     </div>
@@ -1822,8 +1782,6 @@ Our dataset: 600 windows → augmented to 5,000+ via sliding window overlap</div
             <th>RMS</th>
             <th>Spikes</th>
             <th>Fault Prob</th>
-            <th>Temp</th>
-            <th>Current</th>
             <th>Status</th>
           </tr>
         </thead>
@@ -2066,24 +2024,6 @@ function updateSensorCards() {
     rmsEl.style.color = liveData.status === 'FAULT' ? '#DC2626' : '#1A2B4A';
     rmsBar.style.width = Math.min(100, (liveData.rms / 500) * 100) + '%';
     rmsBar.style.background = liveData.status === 'FAULT' ? '#DC2626' : '#2D7DD2';
-  }
-
-  // Temperature
-  if (liveData.temperature !== null && liveData.temperature !== undefined) {
-    document.getElementById('tempVal').textContent = liveData.temperature.toFixed(1) + '°';
-    document.getElementById('tempVal').style.color = '#1A2B4A';
-    document.getElementById('tempBar').style.width = Math.min(100, (liveData.temperature / 100) * 100) + '%';
-    document.getElementById('tempTag').textContent = '● Live';
-    document.getElementById('tempTag').className = 'sensor-tag live';
-  }
-
-  // Current
-  if (liveData.current_draw !== null && liveData.current_draw !== undefined) {
-    document.getElementById('currVal').textContent = liveData.current_draw.toFixed(3) + 'A';
-    document.getElementById('currVal').style.color = '#1A2B4A';
-    document.getElementById('currBar').style.width = Math.min(100, (liveData.current_draw / 5) * 100) + '%';
-    document.getElementById('currTag').textContent = '● Live';
-    document.getElementById('currTag').className = 'sensor-tag live';
   }
 
   document.getElementById('gRmsVal').textContent   = liveData.rms ? Math.round(liveData.rms) : '—';
@@ -2502,8 +2442,6 @@ function updateHistory() {
       <td>${h.rms}</td>
       <td>${h.spikes}</td>
       <td>${h.fault_prob}%</td>
-      <td>${h.temperature !== null && h.temperature !== undefined ? h.temperature+'°C' : '—'}</td>
-      <td>${h.current !== null && h.current !== undefined ? h.current+'A' : '—'}</td>
       <td>
         <span class="status-chip ${h.status.toLowerCase()}">
           ${h.status==='FAULT'?'⚠':h.status==='NORMAL'?'✓':'○'} ${h.status}
