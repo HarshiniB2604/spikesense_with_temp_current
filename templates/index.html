@@ -1,0 +1,2558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpikeSense: Neuromorphic Edge Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&family=Fraunces:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --ivory:    #F7F4EF;
+  --ivory2:   #EDE9E2;
+  --white:    #FFFFFF;
+  --navy:     #1A2B4A;
+  --navy2:    #253659;
+  --navy3:    #0E1E36;
+  --blue:     #2D7DD2;
+  --blue2:    #1A5FAA;
+  --teal:     #0D9488;
+  --green:    #16A34A;
+  --green2:   #BBF7D0;
+  --amber:    #D97706;
+  --amber2:   #FEF3C7;
+  --red:      #DC2626;
+  --red2:     #FEE2E2;
+  --text1:    #1A2B4A;
+  --text2:    #4A5568;
+  --text3:    #8A92A0;
+  --border:   #E2DDD6;
+  --shadow:   0 1px 4px rgba(26,43,74,0.08);
+  --shadow2:  0 4px 16px rgba(26,43,74,0.10);
+  --radius:   12px;
+  --radius2:  8px;
+  --sidebar:  260px;
+  --font:     'DM Sans', sans-serif;
+  --mono:     'DM Mono', monospace;
+  --display:  'Fraunces', serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font);
+  background: var(--ivory);
+  color: var(--text1);
+  display: flex;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── SIDEBAR ─────────────────────────────────── */
+.sidebar {
+  width: var(--sidebar);
+  background: #0F172A;
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  overflow-y: auto;
+  border-right: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.sidebar-logo {
+  padding: 32px 24px 24px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+
+.sidebar-logo .logo-mark {
+  font-family: var(--display);
+  font-size: 24px;
+  color: #fff;
+  letter-spacing: -0.5px;
+  line-height: 1;
+}
+
+.sidebar-logo .logo-sub {
+  font-size: 11px;
+  color: #94A3B8;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-top: 8px;
+  font-weight: 500;
+}
+
+.sidebar-status {
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.4s ease;
+}
+
+.status-pill.normal { background: rgba(34,197,94,0.15); color: #4ADE80; }
+.status-pill.fault  { background: rgba(239,68,68,0.2);  color: #F87171; animation: pill-pulse 1s infinite; }
+.status-pill.idle   { background: rgba(59,130,246,0.15); color: #60A5FA; }
+
+@keyframes pill-pulse {
+  0%,100% { opacity: 1; }
+  50%      { opacity: 0.6; }
+}
+
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-pill.normal .status-dot { background: #4ADE80; box-shadow: 0 0 6px #4ADE80; }
+.status-pill.fault  .status-dot { background: #F87171; box-shadow: 0 0 6px #F87171; }
+.status-pill.idle   .status-dot { background: #60A5FA; }
+
+.sidebar-counters {
+  padding: 18px 24px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.counter-item {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.05);
+  border-radius: 8px;
+  padding: 12px;
+  text-align: center;
+}
+
+.counter-item .c-val {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1;
+}
+
+.counter-item .c-lbl {
+  font-size: 10px;
+  color: #94A3B8;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 6px;
+  font-weight: 500;
+}
+
+.sidebar-nav {
+  padding: 24px 16px;
+  flex: 1;
+}
+
+.nav-section-label {
+  font-size: 11px;
+  color: #64748B;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  padding: 0 12px;
+  margin-bottom: 12px;
+  margin-top: 24px;
+  font-weight: 600;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-radius: var(--radius2);
+  color: #94A3B8;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+  margin-bottom: 6px;
+}
+
+.nav-item:hover {
+  background: rgba(255,255,255,0.05);
+  color: #FFFFFF;
+}
+
+.nav-item.active {
+  background: rgba(255,255,255,0.06);
+  color: #FFFFFF;
+  font-weight: 600;
+  box-shadow: inset 4px 0 0 0 var(--blue);
+}
+
+.nav-icon {
+  width: 18px; height: 18px;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.sidebar-footer {
+  padding: 20px 24px;
+  border-top: 1px solid rgba(255,255,255,0.05);
+}
+
+.conn-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #94A3B8;
+  font-weight: 500;
+}
+
+.conn-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #475569; flex-shrink: 0;
+  transition: background 0.3s;
+}
+
+.conn-dot.on { background: #4ADE80; box-shadow: 0 0 6px #4ADE80; }
+
+/* ── MAIN ────────────────────────────────────── */
+.main {
+  margin-left: var(--sidebar);
+  flex: 1;
+  padding: 32px 32px 64px;
+  max-width: calc(100vw - var(--sidebar));
+}
+
+/* ── SECTION WRAPPER ─────────────────────────── */
+.section {
+  margin-bottom: 48px;
+  opacity: 0;
+  transform: translateY(20px);
+  animation: fadeUp 0.5s forwards;
+}
+
+.section:nth-child(1) { animation-delay: 0.05s; }
+.section:nth-child(2) { animation-delay: 0.12s; }
+.section:nth-child(3) { animation-delay: 0.19s; }
+.section:nth-child(4) { animation-delay: 0.26s; }
+.section:nth-child(5) { animation-delay: 0.33s; }
+
+@keyframes fadeUp {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.section-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.section-title {
+  font-family: var(--display);
+  font-size: 22px;
+  color: var(--navy);
+  letter-spacing: -0.5px;
+}
+
+.section-badge {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--ivory2);
+  color: var(--text3);
+  border: 1px solid var(--border);
+}
+
+/* ── CARDS ───────────────────────────────────── */
+.card {
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  padding: 20px 24px;
+  transition: box-shadow 0.2s;
+}
+
+.card:hover { box-shadow: var(--shadow2); }
+
+.card-label {
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text3);
+  margin-bottom: 8px;
+}
+
+/* ── SECTION 1: LIVE MONITOR ─────────────────── */
+.status-banner {
+  border-radius: var(--radius);
+  padding: 24px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  transition: all 0.4s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.status-banner.normal {
+  background: linear-gradient(135deg, #F0FDF4, #DCFCE7);
+  border: 1.5px solid #86EFAC;
+}
+
+.status-banner.fault {
+  background: linear-gradient(135deg, #FFF1F2, #FFE4E6);
+  border: 1.5px solid #FCA5A5;
+  animation: banner-fault 0.8s ease-in-out infinite alternate;
+}
+
+.status-banner.idle {
+  background: linear-gradient(135deg, #EFF6FF, #DBEAFE);
+  border: 1.5px solid #93C5FD;
+}
+
+@keyframes banner-fault {
+  from { box-shadow: 0 0 0 0 rgba(220,38,38,0.15); }
+  to   { box-shadow: 0 0 30px 4px rgba(220,38,38,0.18); }
+}
+
+.banner-left { display: flex; align-items: center; gap: 16px; }
+
+.banner-icon {
+  width: 48px; height: 48px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.normal .banner-icon { background: rgba(22,163,74,0.12); }
+.fault  .banner-icon { background: rgba(220,38,38,0.12); }
+.idle   .banner-icon { background: rgba(45,125,210,0.12); }
+
+.banner-title {
+  font-family: var(--display);
+  font-size: 26px;
+  letter-spacing: -0.5px;
+  transition: color 0.4s;
+}
+
+.normal .banner-title { color: #15803D; }
+.fault  .banner-title { color: #DC2626; }
+.idle   .banner-title { color: #1D4ED8; }
+
+.banner-sub { font-size: 13px; color: var(--text2); margin-top: 3px; }
+
+.banner-prob {
+  text-align: right;
+}
+
+.prob-number {
+  font-family: var(--mono);
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1;
+  transition: color 0.4s;
+}
+
+.normal .prob-number { color: #16A34A; }
+.fault  .prob-number { color: #DC2626; }
+.idle   .prob-number { color: #2563EB; }
+
+.prob-label { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+/* Sensor cards */
+.sensor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.sensor-card {
+  background: var(--white);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+  transition: box-shadow 0.2s;
+}
+
+.sensor-card:hover { box-shadow: var(--shadow2); }
+
+.sensor-card .s-label {
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text3);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sensor-card .s-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sensor-card .s-val {
+  font-family: var(--mono);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text1);
+  transition: color 0.3s;
+}
+
+.sensor-card .s-unit {
+  font-size: 12px;
+  color: var(--text3);
+  margin-top: 6px;
+}
+
+.sensor-card .s-bar-track {
+  height: 4px;
+  background: var(--ivory2);
+  border-radius: 99px;
+  margin-top: 12px;
+  overflow: hidden;
+}
+
+.sensor-card .s-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.4s ease;
+  min-width: 2px;
+}
+
+.sensor-card .s-status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.sensor-tag {
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+
+.sensor-tag.live { background: var(--green2); color: #15803D; }
+.sensor-tag.wait { background: var(--amber2); color: #92400E; }
+
+/* Graph grid */
+.graph-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.graph-card {
+  background: var(--white);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 16px 20px 14px;
+  box-shadow: var(--shadow);
+}
+
+.graph-card .g-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.graph-card .g-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text2);
+}
+
+.graph-card .g-current {
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--text1);
+}
+
+/* ── SECTION 2: SNN PIPELINE ─────────────────── */
+.pipeline-stages {
+  display: flex;
+  gap: 0;
+  margin-bottom: 20px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--white);
+  box-shadow: var(--shadow);
+}
+
+.stage-pill {
+  flex: 1;
+  padding: 16px 12px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-right: 1px solid var(--border);
+  position: relative;
+}
+
+.stage-pill:last-child { border-right: none; }
+
+.stage-pill:hover { background: var(--ivory); }
+
+.stage-pill.active {
+  background: var(--navy);
+  color: white;
+}
+
+.stage-pill .sp-num {
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text3);
+  margin-bottom: 4px;
+}
+
+.stage-pill.active .sp-num { color: rgba(255,255,255,0.5); }
+
+.stage-pill .sp-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text1);
+}
+
+.stage-pill.active .sp-name { color: #fff; }
+
+.stage-pill .sp-complexity {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  margin-top: 4px;
+}
+
+.stage-pill.active .sp-complexity { color: rgba(255,255,255,0.4); }
+
+.stage-pill .sp-indicator {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--text3);
+  margin: 6px auto 0;
+}
+
+.stage-pill.active .sp-indicator { background: #4ADE80; box-shadow: 0 0 6px #4ADE80; }
+
+/* Arrow between stages */
+.stage-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--text3);
+  font-size: 16px;
+  flex-shrink: 0;
+  z-index: 1;
+}
+
+/* Detail panel */
+.stage-detail {
+  background: var(--white);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.stage-detail-inner {
+  padding: 28px;
+  display: none;
+  animation: panelIn 0.3s ease;
+}
+
+.stage-detail-inner.active { display: block; }
+
+@keyframes panelIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.detail-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.detail-title {
+  font-family: var(--display);
+  font-size: 18px;
+  color: var(--navy);
+  margin-bottom: 6px;
+}
+
+.detail-desc {
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.7;
+  margin-bottom: 16px;
+}
+
+.detail-formula {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--ivory);
+  border: 1px solid var(--border);
+  border-radius: var(--radius2);
+  padding: 12px 14px;
+  color: var(--navy2);
+  margin-bottom: 16px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.citation-link {
+  color: var(--text3);
+  text-decoration: none;
+}
+.citation-link:hover {
+  text-decoration: underline;
+}
+
+.complexity-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--navy);
+  color: #fff;
+}
+
+/* Window buffer viz */
+.window-grid {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 3px;
+  margin-top: 12px;
+}
+
+.w-cell {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--ivory2);
+  border: 1px solid var(--border);
+  transition: all 0.15s;
+}
+
+.w-cell.filled { background: var(--blue); border-color: var(--blue); }
+.w-cell.flash  { background: #4ADE80; border-color: #4ADE80; }
+
+/* Neuron grid */
+.neuron-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+
+.neuron {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ivory2);
+  border: 1px solid var(--border);
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 7px;
+  color: var(--text3);
+}
+
+.neuron.active {
+  background: #16A34A;
+  border-color: #16A34A;
+  box-shadow: 0 0 8px rgba(22,163,74,0.5);
+  color: white;
+}
+
+/* Probability arc */
+.prob-arc-wrap {
+  text-align: center;
+  padding: 8px 0;
+}
+
+/* Spike bar */
+.spike-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 80px;
+  margin-top: 12px;
+}
+
+.spike-bar-item {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  transition: height 0.3s ease, background 0.3s;
+  min-height: 2px;
+}
+
+/* ── GREEDY HEAP ──────────────────────────────── */
+.heap-layout {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 20px;
+}
+
+.heap-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.heap-btn {
+  padding: 9px 14px;
+  border-radius: var(--radius2);
+  border: 1.5px solid;
+  background: transparent;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.heap-btn.high { border-color: #FCA5A5; color: #DC2626; }
+.heap-btn.high:hover { background: #FEE2E2; }
+.heap-btn.med  { border-color: #FCD34D; color: #D97706; }
+.heap-btn.med:hover  { background: #FEF3C7; }
+.heap-btn.low  { border-color: #93C5FD; color: #2563EB; }
+.heap-btn.low:hover  { background: #EFF6FF; }
+.heap-btn.proc { border-color: var(--border); color: var(--text2); }
+.heap-btn.proc:hover { background: var(--ivory); }
+
+.heap-queue {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 60px;
+}
+
+.heap-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  animation: slideIn 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: scale(0.6) translateY(10px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.heap-circle {
+  width: 76px; height: 76px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.2;
+  border: 2px solid;
+  padding: 6px;
+  box-sizing: border-box;
+}
+
+.heap-circle div:first-child {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.heap-circle div:last-child {
+  font-size: 8px;
+  font-weight: 500;
+  opacity: 0.8;
+  margin-top: 2px;
+  text-transform: uppercase;
+}
+
+.heap-circle.high { background: #FEE2E2; border-color: #FCA5A5; color: #DC2626; }
+.heap-circle.med  { background: #FEF3C7; border-color: #FCD34D; color: #D97706; }
+.heap-circle.low  { background: #EFF6FF; border-color: #93C5FD; color: #2563EB; }
+
+.heap-sev {
+  font-size: 9px;
+  color: var(--text3);
+}
+
+.heap-arrow { color: var(--text3); font-size: 20px; }
+
+.heap-log {
+  margin-top: 14px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.heap-log-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+  background: var(--ivory);
+  margin-bottom: 4px;
+  animation: fadeUp 0.3s ease;
+  border-left: 3px solid var(--green);
+  color: var(--text2);
+}
+
+.heap-empty {
+  color: var(--text3);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── DM CONCEPTS ─────────────────────────────── */
+.tab-pills {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.tab-pill {
+  padding: 7px 16px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1.5px solid var(--border);
+  background: var(--white);
+  color: var(--text2);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tab-pill:hover { border-color: var(--navy); color: var(--navy); }
+.tab-pill.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; animation: panelIn 0.3s ease; }
+
+/* Graph canvas */
+#graphCanvas {
+  width: 100%;
+  border-radius: var(--radius2);
+  background: var(--ivory);
+  border: 1px solid var(--border);
+}
+
+/* Boolean bits */
+.bit-grid {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 3px;
+  margin-top: 12px;
+}
+
+.bit-cell {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  transition: all 0.2s;
+  border: 1px solid var(--border);
+}
+
+.bit-cell.one { background: #DCFCE7; border-color: #86EFAC; color: #15803D; }
+.bit-cell.zero { background: var(--ivory2); color: var(--text3); }
+
+/* Set theory */
+.set-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.set-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--ivory);
+  animation: fadeUp 0.3s ease;
+}
+
+.set-row.dup { background: #FEE2E2; }
+.set-row.new { background: #F0FDF4; }
+
+.set-tag {
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 99px;
+  text-align: center;
+}
+
+.set-tag.dup { background: #FCA5A5; color: #7F1D1D; }
+.set-tag.new { background: #86EFAC; color: #14532D; }
+
+/* Prob table */
+.prob-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.prob-table th {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text3);
+  border-bottom: 1px solid var(--border);
+}
+
+.prob-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--ivory2);
+}
+
+.prob-table tr:last-child td { border-bottom: none; }
+
+.prob-row-high td:first-child { color: #16A34A; font-weight: 500; }
+.prob-row-med  td:first-child { color: #D97706; font-weight: 500; }
+.prob-row-low  td:first-child { color: #DC2626; font-weight: 500; }
+
+/* PDR slider */
+.pdr-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pdr-slider-wrap label { font-size: 12px; color: var(--text2); white-space: nowrap; }
+
+input[type=range] {
+  flex: 1;
+  accent-color: var(--navy);
+  cursor: pointer;
+}
+
+/* ── CN / LORA ────────────────────────────────── */
+.lora-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.compare-bars { display: flex; flex-direction: column; gap: 10px; }
+
+.cbar-row { display: flex; align-items: center; gap: 10px; }
+.cbar-label { font-size: 12px; color: var(--text2); width: 80px; flex-shrink: 0; }
+.cbar-track { flex: 1; height: 16px; background: var(--ivory2); border-radius: 99px; overflow: hidden; }
+.cbar-fill { height: 100%; border-radius: 99px; transition: width 1s ease; }
+.cbar-val { font-family: var(--mono); font-size: 11px; color: var(--text2); width: 50px; text-align: right; }
+
+/* Packet flow */
+.packet-flow {
+  position: relative;
+  height: 80px;
+  background: var(--ivory);
+  border-radius: var(--radius2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin-top: 12px;
+}
+
+.pf-node {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  border: 2px solid;
+}
+
+.pf-node.sender { left: 20px; background: #EFF6FF; border-color: #93C5FD; color: #1D4ED8; }
+.pf-node.receiver { right: 20px; background: #F0FDF4; border-color: #86EFAC; color: #15803D; }
+
+.pf-dot {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.live-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.lst-card {
+  background: var(--ivory);
+  border-radius: var(--radius2);
+  border: 1px solid var(--border);
+  padding: 12px;
+  text-align: center;
+}
+
+.lst-val {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--text1);
+}
+
+.lst-lbl {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text3);
+  margin-top: 4px;
+}
+
+/* ── HISTORY ─────────────────────────────────── */
+.hist-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.hist-table th {
+  text-align: left;
+  padding: 10px 14px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text3);
+  border-bottom: 1.5px solid var(--border);
+  font-weight: 500;
+}
+
+.hist-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ivory2);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.hist-table tr:last-child td { border-bottom: none; }
+
+.hist-table tr.fault-row { background: #FFF5F5; }
+.hist-table tr.normal-row { background: transparent; }
+.hist-table tr.idle-row { background: #F5F9FF; }
+
+.hist-table tr { animation: fadeUp 0.3s ease; transition: background 0.2s; }
+.hist-table tr:hover { background: var(--ivory) !important; }
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 500;
+  font-family: var(--font);
+}
+
+.status-chip.normal { background: #DCFCE7; color: #15803D; }
+.status-chip.fault  { background: #FEE2E2; color: #DC2626; }
+.status-chip.idle   { background: #DBEAFE; color: #1D4ED8; }
+
+/* ── UTILS ───────────────────────────────────── */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.mt8  { margin-top: 8px; }
+.mt12 { margin-top: 12px; }
+.mt16 { margin-top: 16px; }
+
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text3);
+  margin-top: 6px;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--ivory2) 25%, var(--border) 50%, var(--ivory2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--ivory2); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+/* Separator */
+.sep {
+  height: 1px;
+  background: var(--border);
+  margin: 16px 0;
+}
+
+/* Traveling dot on pipeline */
+@keyframes travelDot {
+  0%   { left: 0%; opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { left: 100%; opacity: 0; }
+}
+
+/* Responsive adjustments to prevent text and container overflow */
+@media (max-width: 1200px) {
+  .sensor-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .graph-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .sensor-grid {
+    grid-template-columns: 1fr;
+  }
+  .graph-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  body {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: 100%;
+    position: relative;
+    height: auto;
+    bottom: auto;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .main {
+    margin-left: 0;
+    max-width: 100%;
+    padding: 16px;
+  }
+  .sensor-card .s-val {
+    font-size: 28px;
+  }
+  .banner-title {
+    font-size: 20px;
+  }
+  .prob-number {
+    font-size: 28px;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- ── SIDEBAR ──────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark">⚡ SpikeSense</div>
+    <div class="logo-sub">Neuromorphic Edge Monitor</div>
+  </div>
+
+  <div class="sidebar-status">
+    <div class="status-pill idle" id="sidebarPill">
+      <div class="status-dot"></div>
+      <span id="sidebarStatus">IDLE</span>
+    </div>
+  </div>
+
+  <div class="sidebar-counters">
+    <div class="counter-item">
+      <div class="c-val" id="sc-total">0</div>
+      <div class="c-lbl">Windows</div>
+    </div>
+    <div class="counter-item">
+      <div class="c-val" id="sc-faults">0</div>
+      <div class="c-lbl">Faults</div>
+    </div>
+    <div class="counter-item">
+      <div class="c-val" id="sc-spikes">—</div>
+      <div class="c-lbl">Spikes</div>
+    </div>
+    <div class="counter-item">
+      <div class="c-val" id="sc-prob">—</div>
+      <div class="c-lbl">Prob %</div>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Monitor</div>
+    <a class="nav-item active" href="#live">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 2"/></svg>
+      Live Monitor
+    </a>
+
+    <div class="nav-section-label">Algorithms</div>
+    <a class="nav-item" href="#pipeline">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h3l2-4 2 8 2-4h3"/></svg>
+      SNN Pipeline
+    </a>
+    <a class="nav-item" href="#heap">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="4" r="2"/><circle cx="4" cy="11" r="2"/><circle cx="12" cy="11" r="2"/><path d="M8 6v2M6.3 9.7l-1 1.3M9.7 9.7l1 1.3"/></svg>
+      Greedy Scheduler
+    </a>
+
+    <div class="nav-section-label">Theory</div>
+    <a class="nav-item" href="#dm">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="8,2 14,12 2,12"/></svg>
+      Mathematical Models
+    </a>
+    <a class="nav-item" href="#cn">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="4" cy="8" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="12" cy="12" r="2"/><path d="M6 8h2M10 4.5L7 7M10 11.5L7 9"/></svg>
+      LoRa Network
+    </a>
+
+    <div class="nav-section-label">Data</div>
+    <a class="nav-item" href="#history">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M5 7h6M5 10h4"/></svg>
+      History
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="conn-badge">
+      <div class="conn-dot" id="connDot"></div>
+      <span id="connText">Connecting...</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ── MAIN CONTENT ──────────────────────────── -->
+<main class="main">
+
+  <!-- SECTION 1: LIVE MONITOR -->
+  <section class="section" id="live">
+    <div class="section-header">
+      <h2 class="section-title">Live Monitor</h2>
+      <span class="section-badge">Real-time</span>
+    </div>
+
+    <!-- Status banner -->
+    <div class="status-banner idle" id="statusBanner">
+      <div class="banner-left">
+        <div class="banner-icon" id="bannerIcon">○</div>
+        <div>
+          <div class="banner-title" id="bannerTitle">System Idle</div>
+          <div class="banner-sub" id="bannerSub">Waiting for sensor data...</div>
+        </div>
+      </div>
+      <div class="banner-prob">
+        <div class="prob-number" id="bannerProb">—</div>
+        <div class="prob-label">Fault probability</div>
+      </div>
+    </div>
+
+    <!-- Sensor cards -->
+    <div class="sensor-grid">
+      <!-- RMS -->
+      <div class="sensor-card">
+        <div class="s-label">
+          <div class="s-dot" style="background:#2D7DD2"></div>
+          RMS Vibration
+        </div>
+        <div class="s-val" id="rmsVal">—</div>
+        <div class="s-unit">raw amplitude units</div>
+        <div class="s-bar-track">
+          <div class="s-bar-fill" id="rmsBar" style="background:#2D7DD2; width:0%"></div>
+        </div>
+        <div class="s-status-row">
+          <span class="sensor-tag live">● Live</span>
+          <span style="font-size:11px; color:var(--text3)" id="rmsRange">0 – 500</span>
+        </div>
+      </div>
+
+      <!-- Temperature -->
+      <div class="sensor-card">
+        <div class="s-label">
+          <div class="s-dot" style="background:#D97706"></div>
+          Temperature
+        </div>
+        <div class="s-val" id="tempVal" style="color:var(--text3)">— —</div>
+        <div class="s-unit">degrees Celsius</div>
+        <div class="s-bar-track">
+          <div class="s-bar-fill" id="tempBar" style="background:#D97706; width:0%"></div>
+        </div>
+        <div class="s-status-row">
+          <span class="sensor-tag wait" id="tempTag">⏳ Awaiting sensor</span>
+          <span style="font-size:11px; color:var(--text3)">DS18B20</span>
+        </div>
+      </div>
+
+      <!-- Current -->
+      <div class="sensor-card">
+        <div class="s-label">
+          <div class="s-dot" style="background:#7C3AED"></div>
+          Current Draw
+        </div>
+        <div class="s-val" id="currVal" style="color:var(--text3)">— —</div>
+        <div class="s-unit">amperes</div>
+        <div class="s-bar-track">
+          <div class="s-bar-fill" id="currBar" style="background:#7C3AED; width:0%"></div>
+        </div>
+        <div class="s-status-row">
+          <span class="sensor-tag wait" id="currTag">⏳ Awaiting sensor</span>
+          <span style="font-size:11px; color:var(--text3)">ACS712</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live graphs -->
+    <div class="graph-grid">
+      <div class="graph-card">
+        <div class="g-header">
+          <div class="g-title">RMS Amplitude</div>
+          <div class="g-current" style="color:#2D7DD2" id="gRmsVal">—</div>
+        </div>
+        <canvas id="rmsChart" height="100"></canvas>
+      </div>
+      <div class="graph-card">
+        <div class="g-header">
+          <div class="g-title">Spike Rate</div>
+          <div class="g-current" style="color:#D97706" id="gSpikeVal">—</div>
+        </div>
+        <canvas id="spikeChart" height="100"></canvas>
+      </div>
+      <div class="graph-card">
+        <div class="g-header">
+          <div class="g-title">Fault Probability</div>
+          <div class="g-current" style="color:#DC2626" id="gProbVal">—</div>
+        </div>
+        <canvas id="probChart" height="100"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: SNN PIPELINE -->
+  <section class="section" id="pipeline">
+    <div class="section-header">
+      <h2 class="section-title">SNN Pipeline</h2>
+      <span class="section-badge">Edge Inference</span>
+    </div>
+
+    <!-- Stage pills -->
+    <div class="pipeline-stages">
+      <div class="stage-pill active" onclick="selectStage(0)" id="stage-0">
+        <div class="sp-num">Stage 01</div>
+        <div class="sp-name">Sliding Window</div>
+        <div class="sp-complexity">O(N)</div>
+        <div class="sp-indicator"></div>
+      </div>
+      <div class="stage-pill" onclick="selectStage(1)" id="stage-1">
+        <div class="sp-num">Stage 02</div>
+        <div class="sp-name">Spike Encoding</div>
+        <div class="sp-complexity">O(1)</div>
+        <div class="sp-indicator"></div>
+      </div>
+      <div class="stage-pill" onclick="selectStage(2)" id="stage-2">
+        <div class="sp-num">Stage 03</div>
+        <div class="sp-name">LIF Reservoir</div>
+        <div class="sp-complexity">O(K×J)</div>
+        <div class="sp-indicator"></div>
+      </div>
+      <div class="stage-pill" onclick="selectStage(3)" id="stage-3">
+        <div class="sp-num">Stage 04</div>
+        <div class="sp-name">Greedy Readout</div>
+        <div class="sp-complexity">O(J)</div>
+        <div class="sp-indicator"></div>
+      </div>
+    </div>
+
+    <!-- Detail panels -->
+    <div class="stage-detail">
+
+      <!-- Panel 0: Sliding Window -->
+      <div class="stage-detail-inner active" id="panel-0">
+        <div class="detail-split">
+          <div>
+            <div class="detail-title">Sliding Window: Divide & Conquer</div>
+            <p class="detail-desc">The continuous vibration stream is divided into 32-sample windows. Each window is solved independently, which is divide and conquer. RMS computed in a single O(N) pass with no nested loops.</p>
+            <div class="detail-formula">A_rms = √( (1/N) × Σ x[i]² )
+N = 32 samples per window
+Time: O(N)  |  Space: O(1)</div>
+            <div style="font-size: 11px; margin-top: -12px; margin-bottom: 16px;"><a href="https://www.pearson.com/en-us/subject-catalog/p/discrete-time-signal-processing/P200000003357" target="_blank" class="citation-link">Oppenheim & Schafer, Discrete-Time Signal Processing, Prentice Hall</a></div>
+            <span class="complexity-badge">O(N): Divide & Conquer</span>
+          </div>
+          <div>
+            <div style="font-size:12px; color:var(--text2); margin-bottom:8px;">Sample buffer: <span id="wFillCount">0</span>/32 filled</div>
+            <div class="window-grid" id="windowGrid"></div>
+            <div class="info-row mt8">
+              <span>Current RMS</span>
+              <span style="font-family:var(--mono); color:var(--blue)" id="wRmsDisplay">—</span>
+            </div>
+            <div class="info-row">
+              <span>Window #</span>
+              <span style="font-family:var(--mono); color:var(--text2)" id="wCount">0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 1: Spike Encoding -->
+      <div class="stage-detail-inner" id="panel-1">
+        <div class="detail-split">
+          <div>
+            <div class="detail-title">Rate Encoding: Spike Conversion</div>
+            <p class="detail-desc">The RMS amplitude is linearly mapped to a spike rate between 0 and 100. This converts a continuous real-valued signal into a discrete spike count, which is the language of spiking neural networks.</p>
+            <div class="detail-formula">spike_rate = (rms - rms_min) / (rms_max - rms_min) × 100
+rms_min = 0.0  |  rms_max = 500.0
+IDLE: &lt;52  |  NORMAL: 52–69  |  FAULT: ≥70</div>
+            <div style="font-size: 11px; margin-top: -12px; margin-bottom: 16px;"><a href="https://doi.org/10.1016/S0925-2312(01)00658-0" target="_blank" class="citation-link">Bohte et al. (2002), Error-backpropagation in temporally encoded networks of spiking neurons, Neurocomputing</a></div>
+            <span class="complexity-badge">O(1): Linear Mapping</span>
+          </div>
+          <div>
+            <div style="font-size:12px; color:var(--text2); margin-bottom:10px;">Live spike bar</div>
+            <div style="display:flex; align-items:baseline; gap:8px; margin-bottom:12px;">
+              <span style="font-family:var(--mono); font-size:40px; font-weight:500; color:var(--text1)" id="encSpikeVal">—</span>
+              <span style="font-size:14px; color:var(--text3)">spikes / window</span>
+            </div>
+            <div style="height:28px; background:var(--ivory2); border-radius:99px; overflow:hidden; position:relative;">
+              <div id="spikeEncBar" style="height:100%; border-radius:99px; transition:width 0.4s ease, background 0.4s; width:0%; background:var(--blue);"></div>
+              <div style="position:absolute; left:52%; top:0; bottom:0; width:1px; background:#aaa;"></div>
+              <div style="position:absolute; left:69%; top:0; bottom:0; width:1px; background:#f87171;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text3); margin-top:6px;">
+              <span>0</span>
+              <span>52 idle↑</span>
+              <span>69 fault↑</span>
+              <span>100</span>
+            </div>
+            <div class="sep"></div>
+            <div class="info-row">
+              <span>RMS in</span>
+              <span style="font-family:var(--mono)" id="encRmsIn">—</span>
+            </div>
+            <div class="info-row mt8">
+              <span>Classification</span>
+              <span id="encClass" style="font-weight:500">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 2: LIF Reservoir -->
+      <div class="stage-detail-inner" id="panel-2">
+        <div class="detail-split">
+          <div>
+            <div class="detail-title">LIF Reservoir: Dynamic Programming</div>
+            <p class="detail-desc">64 Leaky Integrate-and-Fire neurons update each timestep. Each neuron's state at time T depends on its state at T−1. This is memoisation: we never recompute from scratch, always building on the previously stored optimal state. This represents optimal substructure, which is the defining property of dynamic programming.</p>
+            <div class="detail-formula">V[j][t] = τ × V[j][t−1] + Σ w[k][j] × s[k]
+τ = 0.9 (leak factor)
+Fire if V[j][t] ≥ V_th = 1.0 → reset to 0
+O(K×J) per timestep  |  K=inputs, J=64</div>
+            <div style="font-size: 11px; margin-top: -12px; margin-bottom: 16px;"><a href="https://doi.org/10.1016/S0893-6080(97)00011-7" target="_blank" class="citation-link">Maass, W. (1997), Networks of spiking neurons: The third generation of neural network models, Neural Networks 10(9)</a></div>
+            <span class="complexity-badge">O(K×J): Dynamic Programming</span>
+            <div class="info-row mt12">
+              <span>Neurons fired</span>
+              <span style="font-family:var(--mono); color:var(--green)" id="neuronFired">—</span>
+            </div>
+            <div class="info-row mt8">
+              <span>Firing rate</span>
+              <span style="font-family:var(--mono); color:var(--text2)" id="neuronRate">—</span>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:12px; color:var(--text2); margin-bottom:10px;">64-neuron reservoir (green = fired)</div>
+            <div class="neuron-grid" id="neuronGrid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 3: Greedy Readout -->
+      <div class="stage-detail-inner" id="panel-3">
+        <div class="detail-split">
+          <div>
+            <div class="detail-title">Linear Readout: Greedy Decision</div>
+            <p class="detail-desc">A single forward pass dot product over 64 neuron firing rates. No backtracking or iterations, making it greedy by definition. The trained weight vector (128 bytes) is hardcoded in firmware. Inference completes in under 0.1ms.</p>
+            <div class="detail-formula">score = w_out^T × a + b
+P(FAULT|a) = sigmoid(score)
+Decision: FAULT if P > 0.5
+O(J): J=64 weights  |  &lt;0.1ms on ESP32-S3</div>
+            <div style="font-size: 11px; margin-top: -12px; margin-bottom: 16px;"><a href="https://www.microsoft.com/en-us/research/publication/pattern-recognition-machine-learning/" target="_blank" class="citation-link">Bishop, C.M. (2006), Pattern Recognition and Machine Learning, Springer</a></div>
+            <span class="complexity-badge">O(J): Greedy Readout</span>
+          </div>
+          <div>
+            <div style="font-size:12px; color:var(--text2); margin-bottom:12px;">Fault probability gauge</div>
+            <canvas id="gaugeChart" height="120"></canvas>
+            <div style="text-align:center; margin-top:8px;">
+              <span style="font-family:var(--mono); font-size:28px; font-weight:500;" id="gaugeVal">—</span>
+              <span style="font-size:13px; color:var(--text3);"> % fault probability</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: GREEDY HEAP -->
+  <section class="section" id="heap">
+    <div class="section-header">
+      <h2 class="section-title">Greedy Alert Scheduler</h2>
+      <span class="section-badge">Complexity: O(N log N)</span>
+    </div>
+    <div class="card">
+      <p style="font-size:13px; color:var(--text2); margin-bottom:16px; line-height:1.6;">When multiple sensor nodes detect faults simultaneously, the gateway uses a <strong>max-heap priority queue</strong> to always process the highest-severity alert first. Faults from live hardware auto-add to the queue.</p>
+
+      <div class="heap-layout">
+        <div class="heap-controls">
+          <button class="heap-btn high" onclick="addHeapItem('high')">+ Mechanical (Sev 3)</button>
+          <button class="heap-btn med"  onclick="addHeapItem('med')">+ Thermal (Sev 2)</button>
+          <button class="heap-btn low"  onclick="addHeapItem('low')">+ Electrical (Sev 1)</button>
+          <div class="sep"></div>
+          <button class="heap-btn proc" onclick="processHeap()">▶ Process next</button>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--text3); margin-bottom:10px; text-transform:uppercase; letter-spacing:1px;">Queue (highest priority first)</div>
+          <div class="heap-queue" id="heapQueue">
+            <div class="heap-empty">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.4"><circle cx="8" cy="8" r="6"/><path d="M8 5v3M8 11v.5"/></svg>
+              No active alerts
+            </div>
+          </div>
+          <div class="sep"></div>
+          <div style="font-size:11px; color:var(--text3); margin-bottom:8px; text-transform:uppercase; letter-spacing:1px;">Processing log</div>
+          <div class="heap-log" id="heapLog">
+            <div style="font-size:12px; color:var(--text3);">No alerts processed yet</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: MATHEMATICAL MODELS -->
+  <section class="section" id="dm">
+    <div class="section-header">
+      <h2 class="section-title">Mathematical Models</h2>
+      <span class="section-badge">Math Theory</span>
+    </div>
+
+    <div class="tab-pills">
+      <button class="tab-pill active" onclick="showDMTab('graph', this)">Graph Theory</button>
+      <button class="tab-pill" onclick="showDMTab('bool', this)">Boolean Algebra</button>
+      <button class="tab-pill" onclick="showDMTab('set', this)">Set Theory</button>
+      <button class="tab-pill" onclick="showDMTab('prob', this)">Probability</button>
+      <button class="tab-pill" onclick="showDMTab('comb', this)">Combinatorics</button>
+    </div>
+
+    <!-- Graph Theory -->
+    <div class="tab-panel active card" id="dm-graph">
+      <div class="detail-split">
+        <div>
+          <div class="detail-title">Graph Theory: Reservoir as G=(V,E)</div>
+          <p class="detail-desc">The 64-neuron reservoir is modelled as a directed random graph. Neurons are vertices V, synaptic connections are edges E. Connection probability p=0.1 (Erdős-Rényi). The graph is almost surely connected when p > ln(n)/n ≈ 0.065.</p>
+          <div class="detail-formula">G = (V, E)  |  |V| = 64 neurons
+E[deg(v)] = p × (|V|−1) = 6.3
+p = 0.1 > ln(64)/64 ≈ 0.065 ✓</div>
+          <div style="font-size: 11px; margin-top: -12px; margin-bottom: 16px;"><a href="https://doi.org/10.1515/9781400841356.38" target="_blank" class="citation-link">Erdős & Rényi (1960), On the evolution of random graphs, Publications of the Mathematical Institute</a></div>
+          <div class="mt12" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button onclick="drawGraph()" style="padding:7px 14px; border-radius:6px; border:1px solid var(--border); background:var(--ivory); font-size:12px; cursor:pointer; font-family:var(--font);">↺ Regenerate graph</button>
+          </div>
+          <div class="info-row mt12">
+            <span>Nodes shown</span><span style="font-family:var(--mono)">20 of 64</span>
+          </div>
+          <div class="info-row mt8">
+            <span>Green nodes</span><span style="font-family:var(--mono); color:var(--green)" id="graphFiredCount">0 fired</span>
+          </div>
+        </div>
+        <div>
+          <canvas id="graphCanvas" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Boolean Algebra -->
+    <div class="tab-panel card" id="dm-bool">
+      <div class="detail-title">Boolean Algebra: Spike Vector s∈{0,1}⁶⁴</div>
+      <p class="detail-desc" style="margin-top:6px; margin-bottom:16px;">Each neuron fires s∈{0,1}. The collective firing pattern at time t forms a binary vector b(t)∈{0,1}⁶⁴. The number of possible patterns is 2⁶⁴ ≈ 1.8×10¹⁹, which is far larger than the two fault classes, giving enormous discriminative capacity.</p>
+      <div class="bit-grid" id="bitGrid"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+        <div style="font-size:12px; color:var(--text2);">Neurons fired: <span style="font-family:var(--mono); font-weight:500; color:var(--green)" id="boolFiredCount">0</span> / 64</div>
+        <div style="font-size:12px; color:var(--text3);">2⁶⁴ ≈ 1.8 × 10¹⁹ possible patterns</div>
+      </div>
+    </div>
+
+    <!-- Set Theory -->
+    <div class="tab-panel card" id="dm-set">
+      <div class="detail-split">
+        <div>
+          <div class="detail-title">Set Theory: Duplicate Detection</div>
+          <p class="detail-desc">The gateway maintains a set S of recently seen (node_id, seq_num) pairs. On receiving packet p: if p ∉ S → process and add. If p ∈ S → discard. Guarantees exactly-once processing semantics.</p>
+          <div class="detail-formula">S = { (node_id, seq_num) }
+if p ∉ S: process(p); S = S ∪ {p}
+else: discard(p)
+|S| ≤ W = 32 (sliding window)</div>
+          <div style="font-size: 11px; color: var(--text3); margin-top: -12px; margin-bottom: 16px;">Standard set theory</div>
+          <button onclick="runSetSim()" style="padding:7px 14px; border-radius:6px; border:1px solid var(--border); background:var(--ivory); font-size:12px; cursor:pointer; font-family:var(--font); margin-top:12px;">▶ Run simulation</button>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:10px;">Packet stream</div>
+          <div class="set-stream" id="setStream">
+            <div style="font-size:12px; color:var(--text3);">Click run to simulate</div>
+          </div>
+          <div class="sep"></div>
+          <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;">Set S</div>
+          <div style="font-family:var(--mono); font-size:12px; color:var(--navy2); background:var(--ivory); border-radius:6px; padding:10px; border:1px solid var(--border); min-height:40px;" id="setDisplay">{}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Probability -->
+    <div class="tab-panel card" id="dm-prob">
+      <div class="detail-title">Probability: Packet Delivery Model</div>
+      <p class="detail-desc" style="margin-top:6px; margin-bottom:16px;">Let p be the per-packet delivery probability (PDR). An alert of k independently transmitted packets is delivered if at least one arrives.</p>
+      <div class="detail-formula">P(delivery) = 1 − (1−p)^k
+p = PDR (Packet Delivery Rate)
+k = number of transmission attempts</div>
+      <div style="font-size: 11px; margin-top: -12px; margin-bottom: 16px;"><a href="https://doi.org/10.1109/MCOM.2017.1600613" target="_blank" class="citation-link">Adelantado et al. (2017), Understanding the limits of LoRaWAN, IEEE Communications Magazine 55(9)</a></div>
+
+      <div class="pdr-slider-wrap">
+        <label>PDR (p) =</label>
+        <input type="range" id="pdrSlider" min="10" max="100" value="90" oninput="updateProbTable()">
+        <span style="font-family:var(--mono); font-size:13px; min-width:40px; text-align:right;" id="pdrSliderVal">90%</span>
+      </div>
+
+      <table class="prob-table">
+        <thead>
+          <tr>
+            <th>PDR (p)</th>
+            <th>k=1 (no retry)</th>
+            <th>k=2 (1 retry)</th>
+            <th>k=3 (2 retries)</th>
+            <th>Signal</th>
+          </tr>
+        </thead>
+        <tbody id="probTableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Combinatorics -->
+    <div class="tab-panel card" id="dm-comb">
+      <div class="detail-title">Combinatorics: VC Dimension Bound</div>
+      <p class="detail-desc">A linear classifier over ℝ⁶⁴ has VC dimension d=64. The Vapnik-Chervonenkis theorem gives the minimum training samples needed for generalisation with error ε and confidence δ.</p>
+      <div class="detail-formula">N ≥ (1/ε) × (d × ln(2/ε) + ln(2/δ))
+ε = 0.05 (5% error)  |  δ = 0.05 (95% confidence)
+d = 64 (VC dimension of linear classifier over ℝ^64)
+N ≥ ~4,800 samples minimum
+Our dataset: 600 windows → augmented to 5,000+ via sliding window overlap</div>
+      <div style="font-size: 11px; margin-top: -12px; margin-bottom: 16px;"><a href="https://www.wiley.com/en-us/Statistical+Learning+Theory-p-9780471030034" target="_blank" class="citation-link">Vapnik, V.N. (1998), Statistical Learning Theory, Wiley-Interscience</a></div>
+      <span class="complexity-badge">Combinatorics: Training Bound</span>
+    </div>
+  </section>
+
+  <!-- SECTION 5: LORA NETWORK -->
+  <section class="section" id="cn">
+    <div class="section-header">
+      <h2 class="section-title">LoRa Network</h2>
+      <span class="section-badge">LoRa Wireless</span>
+    </div>
+
+    <div class="tab-pills">
+      <button class="tab-pill active" onclick="showCNTab('compare', this)">Why LoRa</button>
+      <button class="tab-pill" onclick="showCNTab('flow', this)">Packet Flow</button>
+      <button class="tab-pill" onclick="showCNTab('pdr', this)">PDR Experiment</button>
+    </div>
+
+    <!-- Why LoRa -->
+    <div class="tab-panel active card" id="cn-compare">
+      <div class="detail-title">Protocol Comparison: Range vs Power</div>
+      <p class="detail-desc" style="margin-top:6px; margin-bottom:20px;">LoRa is the only low-power wireless technology with sufficient range for industrial and agricultural deployments without internet or SIM cards.</p>
+      <div class="grid2">
+        <div>
+          <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:12px;">Range</div>
+          <div class="compare-bars" id="rangeBars"></div>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:12px;">Power consumption</div>
+          <div class="compare-bars" id="powerBars"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Packet Flow -->
+    <div class="tab-panel card" id="cn-flow">
+      <div class="detail-title">LoRa Alert Packet Flow</div>
+      <p class="detail-desc" style="margin-top:6px; margin-bottom:16px;">On fault detection the ESP32-S3 wakes the EBYTE E32 module, transmits a 4-byte alert packet, then powers the radio down immediately. The gateway (RPi) receives via UART and updates the dashboard.</p>
+
+      <div class="packet-flow" id="packetFlow">
+        <div class="pf-node sender">
+          <span>ESP32</span><span>Node</span>
+        </div>
+        <div class="pf-node receiver">
+          <span>RPi</span><span>GW</span>
+        </div>
+      </div>
+
+      <div style="margin-top:16px; font-size:12px; color:var(--text2);">Packet structure (4 bytes):</div>
+      <div style="font-family:var(--mono); font-size:12px; background:var(--ivory); border:1px solid var(--border); border-radius:8px; padding:12px; margin-top:8px; display:grid; grid-template-columns:repeat(4,1fr); gap:8px; text-align:center;">
+        <div><div style="background:var(--navy); color:#fff; border-radius:4px; padding:4px; font-size:11px;">Byte 0</div><div style="margin-top:4px; color:var(--text3);">Node ID</div></div>
+        <div><div style="background:var(--blue); color:#fff; border-radius:4px; padding:4px; font-size:11px;">Byte 1</div><div style="margin-top:4px; color:var(--text3);">Seq Num</div></div>
+        <div><div style="background:var(--red); color:#fff; border-radius:4px; padding:4px; font-size:11px;">Byte 2</div><div style="margin-top:4px; color:var(--text3);">Fault Type</div></div>
+        <div><div style="background:var(--teal); color:#fff; border-radius:4px; padding:4px; font-size:11px;">Byte 3</div><div style="margin-top:4px; color:var(--text3);">Confidence</div></div>
+      </div>
+
+      <div class="live-stats-grid mt16">
+        <div class="lst-card">
+          <div class="lst-val" id="cnTotal">—</div>
+          <div class="lst-lbl">Packets sent</div>
+        </div>
+        <div class="lst-card">
+          <div class="lst-val" id="cnFaults">—</div>
+          <div class="lst-lbl">Fault alerts</div>
+        </div>
+        <div class="lst-card">
+          <div class="lst-val" id="cnNormal">—</div>
+          <div class="lst-lbl">Normal readings</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PDR Experiment -->
+    <div class="tab-panel card" id="cn-pdr">
+      <div class="detail-title">PDR vs Detection Rate</div>
+      <p class="detail-desc" style="margin-top:6px; margin-bottom:16px;">As LoRa link quality degrades with distance, the SNN fault detection rate drops accordingly. This is the core research contribution, simulated here and measured experimentally via distance testing.</p>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
+        <button onclick="setPDR(0.98,'10m')"  class="pdr-dist-btn" style="padding:8px 16px; border-radius:6px; border:1.5px solid #86EFAC; background:#F0FDF4; color:#15803D; font-size:12px; cursor:pointer; font-family:var(--font); font-weight:500;">10 m</button>
+        <button onclick="setPDR(0.90,'50m')"  class="pdr-dist-btn" style="padding:8px 16px; border-radius:6px; border:1.5px solid #93C5FD; background:#EFF6FF; color:#1D4ED8; font-size:12px; cursor:pointer; font-family:var(--font); font-weight:500;">50 m</button>
+        <button onclick="setPDR(0.75,'100m')" class="pdr-dist-btn" style="padding:8px 16px; border-radius:6px; border:1.5px solid #FCD34D; background:#FFFBEB; color:#92400E; font-size:12px; cursor:pointer; font-family:var(--font); font-weight:500;">100 m</button>
+        <button onclick="setPDR(0.55,'200m')" class="pdr-dist-btn" style="padding:8px 16px; border-radius:6px; border:1.5px solid #FCA5A5; background:#FFF1F2; color:#DC2626; font-size:12px; cursor:pointer; font-family:var(--font); font-weight:500;">200 m</button>
+        <button onclick="setPDR(0.35,'500m')" class="pdr-dist-btn" style="padding:8px 16px; border-radius:6px; border:1.5px solid #DDD6FE; background:#F5F3FF; color:#6D28D9; font-size:12px; cursor:pointer; font-family:var(--font); font-weight:500;">500 m</button>
+      </div>
+      <div style="font-size: 11px; color: var(--text3); font-style: italic; margin-top: -12px; margin-bottom: 16px;">
+        Simulated values - experimental PDR data to be collected via distance testing.
+      </div>
+
+      <div class="grid2">
+        <div>
+          <canvas id="pdrChart" height="180"></canvas>
+        </div>
+        <div>
+          <div style="font-size:12px; color:var(--text2); margin-bottom:12px;">Packet simulation at selected distance</div>
+          <div id="pdrPackets" style="display:flex; flex-wrap:wrap; gap:4px; min-height:60px;"></div>
+          <div class="sep"></div>
+          <div class="info-row">
+            <span>PDR</span>
+            <span style="font-family:var(--mono); font-weight:500;" id="pdrVal">—</span>
+          </div>
+          <div class="info-row mt8">
+            <span>Detection rate</span>
+            <span style="font-family:var(--mono); font-weight:500;" id="detVal">—</span>
+          </div>
+          <div class="info-row mt8">
+            <span>Formula</span>
+            <span style="font-family:var(--mono); font-size:11px;" id="pdrFormula">P = 1−(1−p)^k</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 6: HISTORY -->
+  <section class="section" id="history">
+    <div class="section-header">
+      <h2 class="section-title">History</h2>
+      <span class="section-badge">Last 30 windows</span>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table class="hist-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>RMS</th>
+            <th>Spikes</th>
+            <th>Fault Prob</th>
+            <th>Temp</th>
+            <th>Current</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="histBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// ── State ──────────────────────────────────────────────────
+let liveData = { status:'IDLE', rms:0, spikes:0, fault_prob:0,
+                 temperature:null, current_draw:null,
+                 history:[], total_count:0, fault_count:0,
+                 normal_count:0, connected:false,
+                 rms_history:[], spike_history:[], prob_history:[],
+                 temp_history:[], curr_history:[], timestamps:[] };
+
+let windowFill = 0;
+let windowCount = 0;
+let heapArr = [];
+let heapLog = [];
+let graphNodes = [];
+let graphEdges = [];
+let neurons = new Array(64).fill(0);
+let pdrChartInstance = null;
+let lastStatus = '';
+let lastFaultAutoAdd = 0;
+let packetDots = [];
+let animFrame = null;
+
+// ── Charts ────────────────────────────────────────────────
+const chartDefaults = {
+  responsive: true,
+  animation: { duration: 300 },
+  plugins: { legend: { display:false }, tooltip: { enabled:true } },
+  scales: {
+    x: { display:false },
+    y: {
+      display:true,
+      grid: { color:'rgba(0,0,0,0.04)' },
+      ticks: { font:{ size:10, family:'DM Mono' }, color:'#8A92A0', maxTicksLimit:4 }
+    }
+  },
+  elements: { point:{ radius:0 }, line:{ tension:0.4, borderWidth:2 } }
+};
+
+function makeChart(id, color, fillColor, maxVal) {
+  const ctx = document.getElementById(id).getContext('2d');
+  const scales = {
+    x: { display:false },
+    y: {
+      display:true,
+      grid: { color:'rgba(0,0,0,0.04)' },
+      ticks: { font:{ size:10, family:'DM Mono' }, color:'#8A92A0', maxTicksLimit:4 }
+    }
+  };
+  if (maxVal !== undefined) {
+    scales.y.max = maxVal;
+  }
+  return new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: new Array(60).fill(''),
+      datasets: [{
+        data: new Array(60).fill(null),
+        borderColor: color,
+        backgroundColor: fillColor,
+        fill: true,
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      ...chartDefaults,
+      scales: scales
+    }
+  });
+}
+
+const rmsChart   = makeChart('rmsChart',   '#2D7DD2', 'rgba(45,125,210,0.08)');
+const spikeChart = makeChart('spikeChart', '#D97706', 'rgba(217,119,6,0.08)', 100);
+const probChart  = makeChart('probChart',  '#DC2626', 'rgba(220,38,38,0.08)');
+
+// Gauge chart
+const gaugeCtx = document.getElementById('gaugeChart').getContext('2d');
+const gaugeChart = new Chart(gaugeCtx, {
+  type: 'doughnut',
+  data: {
+    datasets: [{
+      data: [0, 100],
+      backgroundColor: ['#2D7DD2', '#EDE9E2'],
+      borderWidth: 0,
+    }]
+  },
+  options: {
+    responsive:true,
+    maintainAspectRatio:true,
+    aspectRatio:2,
+    circumference: 180,
+    rotation: -90,
+    cutout: '75%',
+    plugins: { legend:{display:false}, tooltip:{enabled:false} },
+    animation: { duration:400 }
+  }
+});
+
+// PDR chart
+function initPDRChart() {
+  const ctx = document.getElementById('pdrChart').getContext('2d');
+  pdrChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: ['10m','50m','100m','200m','500m'],
+      datasets: [
+        {
+          label: 'PDR',
+          data: [98,90,75,55,35],
+          borderColor: '#2D7DD2',
+          backgroundColor: 'rgba(45,125,210,0.08)',
+          fill:true, tension:0.4, borderWidth:2, pointRadius:4,
+          pointBackgroundColor:'#2D7DD2'
+        },
+        {
+          label: 'Detection Rate',
+          data: [95,87,72,52,33],
+          borderColor: '#16A34A',
+          backgroundColor: 'rgba(22,163,74,0.06)',
+          fill:true, tension:0.4, borderWidth:2, pointRadius:4,
+          pointBackgroundColor:'#16A34A'
+        }
+      ]
+    },
+    options: {
+      responsive:true,
+      plugins: {
+        legend: { display:true, position:'bottom', labels:{ font:{size:11,family:'DM Sans'}, color:'#4A5568', boxWidth:10 } },
+        tooltip: { enabled:true }
+      },
+      scales: {
+        x: { ticks:{ font:{size:11, family:'DM Mono'}, color:'#8A92A0' }, grid:{color:'rgba(0,0,0,0.04)'} },
+        y: { min:0, max:100, ticks:{ font:{size:10,family:'DM Mono'}, color:'#8A92A0', callback: v=>v+'%' }, grid:{color:'rgba(0,0,0,0.04)'} }
+      },
+      animation:{ duration:400 }
+    }
+  });
+}
+
+// ── Fetch live data ───────────────────────────────────────
+async function fetchData() {
+  try {
+    const res  = await fetch('/data');
+    liveData   = await res.json();
+    updateAll();
+  } catch(e) {
+    console.warn('Fetch error:', e);
+  }
+}
+
+function updateAll() {
+  updateBanner();
+  updateSidebar();
+  updateSensorCards();
+  updateCharts();
+  updateStageIndicators();
+  updatePipelinePanel();
+  updateNeurons();
+  updateBoolBits();
+  updateHistory();
+  updateGraphFiredNodes();
+  updateCNStats();
+
+  // Auto-add to heap on fault
+  if (liveData.status === 'FAULT') {
+    if (lastStatus !== 'FAULT') {
+      lastFaultAutoAdd = Date.now() - 11000;
+    }
+    const now = Date.now();
+    if (now - lastFaultAutoAdd >= 10000) {
+      addHeapItem('high', true);
+      lastFaultAutoAdd = now;
+    }
+  }
+  lastStatus = liveData.status;
+}
+
+// ── Banner ────────────────────────────────────────────────
+function updateBanner() {
+  const banner = document.getElementById('statusBanner');
+  const title  = document.getElementById('bannerTitle');
+  const sub    = document.getElementById('bannerSub');
+  const icon   = document.getElementById('bannerIcon');
+  const prob   = document.getElementById('bannerProb');
+
+  banner.className = 'status-banner ' + liveData.status.toLowerCase();
+
+  const map = {
+    NORMAL: { title:'Normal Operation', sub:'All sensors within expected range', icon:'✓' },
+    FAULT:  { title:'Fault Detected!',  sub:'Anomalous vibration pattern identified', icon:'⚠' },
+    IDLE:   { title:'System Idle',      sub:'Motor off, baseline readings', icon:'○' }
+  };
+
+  const m = map[liveData.status] || map.IDLE;
+  title.textContent = m.title;
+  sub.textContent   = m.sub;
+  icon.textContent  = m.icon;
+  prob.textContent  = liveData.fault_prob ? (liveData.fault_prob * 100).toFixed(1) + '%' : '—';
+}
+
+// ── Sidebar ───────────────────────────────────────────────
+function updateSidebar() {
+  const pill    = document.getElementById('sidebarPill');
+  const sStatus = document.getElementById('sidebarStatus');
+  pill.className = 'status-pill ' + liveData.status.toLowerCase();
+  sStatus.textContent = liveData.status;
+
+  document.getElementById('sc-total').textContent  = liveData.total_count;
+  document.getElementById('sc-faults').textContent = liveData.fault_count;
+  document.getElementById('sc-spikes').textContent = liveData.spikes || '—';
+  document.getElementById('sc-prob').textContent   = liveData.fault_prob ? (liveData.fault_prob*100).toFixed(0)+'%' : '—';
+
+  const dot  = document.getElementById('connDot');
+  const text = document.getElementById('connText');
+  if (liveData.connected) {
+    dot.classList.add('on');
+    text.textContent = liveData.port || 'Connected';
+  } else {
+    dot.classList.remove('on');
+    text.textContent = 'Not connected';
+  }
+}
+
+// ── Sensor cards ──────────────────────────────────────────
+function updateSensorCards() {
+  // RMS
+  const rmsEl  = document.getElementById('rmsVal');
+  const rmsBar = document.getElementById('rmsBar');
+  if (liveData.rms !== undefined) {
+    rmsEl.textContent = Math.round(liveData.rms);
+    rmsEl.style.color = liveData.status === 'FAULT' ? '#DC2626' : '#1A2B4A';
+    rmsBar.style.width = Math.min(100, (liveData.rms / 500) * 100) + '%';
+    rmsBar.style.background = liveData.status === 'FAULT' ? '#DC2626' : '#2D7DD2';
+  }
+
+  // Temperature
+  if (liveData.temperature !== null && liveData.temperature !== undefined) {
+    document.getElementById('tempVal').textContent = liveData.temperature.toFixed(1) + '°';
+    document.getElementById('tempVal').style.color = '#1A2B4A';
+    document.getElementById('tempBar').style.width = Math.min(100, (liveData.temperature / 100) * 100) + '%';
+    document.getElementById('tempTag').textContent = '● Live';
+    document.getElementById('tempTag').className = 'sensor-tag live';
+  }
+
+  // Current
+  if (liveData.current_draw !== null && liveData.current_draw !== undefined) {
+    document.getElementById('currVal').textContent = liveData.current_draw.toFixed(3) + 'A';
+    document.getElementById('currVal').style.color = '#1A2B4A';
+    document.getElementById('currBar').style.width = Math.min(100, (liveData.current_draw / 5) * 100) + '%';
+    document.getElementById('currTag').textContent = '● Live';
+    document.getElementById('currTag').className = 'sensor-tag live';
+  }
+
+  document.getElementById('gRmsVal').textContent   = liveData.rms ? Math.round(liveData.rms) : '—';
+  document.getElementById('gSpikeVal').textContent = liveData.spikes !== undefined ? liveData.spikes : '—';
+  document.getElementById('gProbVal').textContent  = liveData.fault_prob ? (liveData.fault_prob*100).toFixed(1)+'%' : '—';
+}
+
+// ── Charts update ─────────────────────────────────────────
+function pushChart(chart, history) {
+  if (!history || history.length === 0) return;
+  chart.data.labels   = liveData.timestamps.slice(-60);
+  chart.data.datasets[0].data = history.slice(-60);
+  chart.update('none');
+}
+
+function updateCharts() {
+  pushChart(rmsChart,   liveData.rms_history);
+  pushChart(spikeChart, liveData.spike_history);
+  pushChart(probChart,  liveData.prob_history);
+}
+
+// ── Pipeline ──────────────────────────────────────────────
+let currentStage = 0;
+
+function selectStage(n) {
+  currentStage = n;
+  document.querySelectorAll('.stage-pill').forEach((p,i) => {
+    p.classList.toggle('active', i===n);
+  });
+  document.querySelectorAll('.stage-detail-inner').forEach((p,i) => {
+    p.classList.toggle('active', i===n);
+  });
+}
+
+function updateStageIndicators() {
+  const status = liveData.status;
+  document.querySelectorAll('.stage-pill .sp-indicator').forEach(d => {
+    d.style.background = status === 'FAULT' ? '#FCA5A5' : '#4ADE80';
+    d.style.boxShadow  = status === 'FAULT' ? '0 0 6px #FCA5A5' : '0 0 6px #4ADE80';
+  });
+}
+
+function updatePipelinePanel() {
+  // Panel 0 — window buffer
+  windowFill++;
+  if (windowFill > 32) { windowFill = 0; windowCount++; }
+  document.getElementById('wFillCount').textContent = windowFill;
+  document.getElementById('wCount').textContent = windowCount;
+  document.getElementById('wRmsDisplay').textContent = liveData.rms ? Math.round(liveData.rms) : '—';
+
+  const cells = document.querySelectorAll('.w-cell');
+  cells.forEach((c, i) => {
+    c.classList.toggle('filled', i < windowFill);
+    c.classList.remove('flash');
+  });
+  if (windowFill === 0) {
+    cells.forEach(c => { c.classList.add('flash'); });
+    setTimeout(() => cells.forEach(c => c.classList.remove('flash')), 300);
+  }
+
+  // Panel 1 — spike encoding
+  const spikes = liveData.spikes || 0;
+  document.getElementById('encSpikeVal').textContent = spikes;
+  document.getElementById('encRmsIn').textContent    = liveData.rms ? Math.round(liveData.rms) : '—';
+  const bar = document.getElementById('spikeEncBar');
+  bar.style.width = spikes + '%';
+  const cls = liveData.status;
+  bar.style.background = cls === 'FAULT' ? '#DC2626' : cls === 'NORMAL' ? '#16A34A' : '#2D7DD2';
+
+  const encClass = document.getElementById('encClass');
+  encClass.textContent = liveData.status;
+  encClass.style.color = cls === 'FAULT' ? '#DC2626' : cls === 'NORMAL' ? '#16A34A' : '#2D7DD2';
+
+  // Panel 3 — gauge
+  const prob = (liveData.fault_prob || 0) * 100;
+  gaugeChart.data.datasets[0].data = [prob, 100-prob];
+  gaugeChart.data.datasets[0].backgroundColor[0] = prob > 50 ? '#DC2626' : '#2D7DD2';
+  gaugeChart.update('none');
+  document.getElementById('gaugeVal').textContent = prob.toFixed(1);
+  document.getElementById('gaugeVal').style.color = prob > 50 ? '#DC2626' : '#2D7DD2';
+}
+
+// ── Neurons ───────────────────────────────────────────────
+function initNeuronGrid() {
+  const grid = document.getElementById('neuronGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 64; i++) {
+    const n = document.createElement('div');
+    n.className = 'neuron';
+    n.id = 'n' + i;
+    n.title = 'Neuron ' + (i+1);
+    grid.appendChild(n);
+  }
+}
+
+function initWindowGrid() {
+  const grid = document.getElementById('windowGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 32; i++) {
+    const c = document.createElement('div');
+    c.className = 'w-cell';
+    grid.appendChild(c);
+  }
+}
+
+function initBitGrid() {
+  const grid = document.getElementById('bitGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 64; i++) {
+    const c = document.createElement('div');
+    c.className = 'bit-cell zero';
+    c.textContent = '0';
+    c.id = 'bit' + i;
+    grid.appendChild(c);
+  }
+}
+
+function updateNeurons() {
+  const spikes = liveData.spikes || 0;
+  const firingRate = spikes / 100;
+  let fired = 0;
+  neurons = neurons.map((_, i) => {
+    const f = Math.random() < firingRate ? 1 : 0;
+    if (f) fired++;
+    return f;
+  });
+
+  neurons.forEach((v, i) => {
+    const el = document.getElementById('n' + i);
+    if (el) el.classList.toggle('active', v === 1);
+  });
+
+  document.getElementById('neuronFired').textContent = fired + ' / 64';
+  document.getElementById('neuronRate').textContent  = (fired/64*100).toFixed(0) + '% firing';
+}
+
+// ── Boolean bits ──────────────────────────────────────────
+function updateBoolBits() {
+  let fired = 0;
+  neurons.forEach((v, i) => {
+    const el = document.getElementById('bit' + i);
+    if (!el) return;
+    el.className = 'bit-cell ' + (v ? 'one' : 'zero');
+    el.textContent = v;
+    if (v) fired++;
+  });
+  document.getElementById('boolFiredCount').textContent = fired;
+}
+
+// ── Graph theory ──────────────────────────────────────────
+function initGraph() {
+  const canvas = document.getElementById('graphCanvas');
+  const W = canvas.offsetWidth || 400;
+  const H = 220;
+  canvas.width  = W;
+  canvas.height = H;
+  graphNodes = [];
+  graphEdges = [];
+  const n = 20;
+  for (let i = 0; i < n; i++) {
+    graphNodes.push({ x: 30 + (i % 10) * ((W-60)/9), y: i < 10 ? 50 : 160 });
+  }
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      if (i !== j && Math.random() < 0.12) graphEdges.push([i,j]);
+    }
+  }
+  drawGraph();
+}
+
+function drawGraph() {
+  const canvas = document.getElementById('graphCanvas');
+  const ctx    = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  graphEdges.forEach(([i,j]) => {
+    ctx.beginPath();
+    ctx.moveTo(graphNodes[i].x, graphNodes[i].y);
+    ctx.lineTo(graphNodes[j].x, graphNodes[j].y);
+    ctx.strokeStyle = 'rgba(45,125,210,0.3)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+
+  let fired = 0;
+  graphNodes.forEach((node, i) => {
+    const f = neurons[i] === 1;
+    if (f) fired++;
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, 16, 0, Math.PI*2);
+    ctx.fillStyle   = f ? '#DCFCE7' : '#F7F4EF';
+    ctx.strokeStyle = f ? '#16A34A' : '#E2DDD6';
+    ctx.lineWidth   = f ? 2 : 1;
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle   = f ? '#15803D' : '#8A92A0';
+    ctx.font        = '9px DM Mono';
+    ctx.textAlign   = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(i+1, node.x, node.y);
+  });
+
+  document.getElementById('graphFiredCount').textContent = fired + ' fired';
+}
+
+function updateGraphFiredNodes() {
+  if (document.getElementById('dm-graph').classList.contains('active')) {
+    drawGraph();
+  }
+}
+
+// ── Set theory ────────────────────────────────────────────
+function runSetSim() {
+  const S = new Set();
+  const packets = [
+    {n:'NODE01',s:1},{n:'NODE01',s:2},{n:'NODE01',s:1},
+    {n:'NODE02',s:1},{n:'NODE01',s:2},{n:'NODE02',s:2},{n:'NODE02',s:1}
+  ];
+  const stream = document.getElementById('setStream');
+  const setDisp = document.getElementById('setDisplay');
+  stream.innerHTML = '';
+  setDisp.textContent = '{}';
+
+  packets.forEach((p, idx) => {
+    setTimeout(() => {
+      const key = `(${p.n}, ${p.s})`;
+      const dup = S.has(key);
+      if (!dup) S.add(key);
+      const row = document.createElement('div');
+      row.className = 'set-row ' + (dup ? 'dup' : 'new');
+      row.innerHTML = `
+        <span style="font-family:var(--mono); font-size:11px; color:var(--text2)">${key}</span>
+        <span class="set-tag ${dup?'dup':'new'}">${dup?'DISCARD':'PROCESS'}</span>
+        <span style="font-size:11px; color:var(--text3)">${dup?'Already in S':'Added to S'}</span>
+      `;
+      stream.appendChild(row);
+      setDisp.textContent = '{' + [...S].join(', ') + '}';
+    }, idx * 600);
+  });
+}
+
+// ── Probability table ─────────────────────────────────────
+function updateProbTable() {
+  const pdrVal = parseInt(document.getElementById('pdrSlider').value) / 100;
+  document.getElementById('pdrSliderVal').textContent = Math.round(pdrVal*100) + '%';
+
+  const rows = [1.0, 0.9, 0.75, 0.55, 0.35, 0.20];
+  const body = document.getElementById('probTableBody');
+  body.innerHTML = rows.map(p => {
+    const k1 = p, k2 = 1-(1-p)**2, k3 = 1-(1-p)**3;
+    const cls = p >= 0.7 ? 'prob-row-high' : p >= 0.4 ? 'prob-row-med' : 'prob-row-low';
+    const isSel = Math.abs(p - pdrVal) < 0.08;
+    return `<tr class="${cls}" style="${isSel?'background:#EFF6FF;':''}">
+      <td>${(p*100).toFixed(0)}%</td>
+      <td>${(k1*100).toFixed(1)}%</td>
+      <td>${(k2*100).toFixed(1)}%</td>
+      <td>${(k3*100).toFixed(1)}%</td>
+      <td style="font-size:10px; color:var(--text3)">${p>=0.7?'Strong':p>=0.4?'Moderate':'Weak'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Greedy heap ───────────────────────────────────────────
+const heapMeta = {
+  high: { label:'MECHANICAL', sev:3, cls:'high', node:'Node-01' },
+  med:  { label:'THERMAL',    sev:2, cls:'med',  node:'Node-02' },
+  low:  { label:'ELECTRICAL', sev:1, cls:'low',  node:'Node-03' }
+};
+
+function addHeapItem(type, auto=false) {
+  const m = heapMeta[type];
+  heapArr.push({ ...m, id: Date.now(), auto });
+  heapArr.sort((a,b) => b.sev - a.sev);
+  renderHeap();
+}
+
+function processHeap() {
+  if (!heapArr.length) return;
+  const item = heapArr.shift();
+  const ts = new Date().toLocaleTimeString();
+  heapLog.unshift(`${ts} | ${item.node} | ${item.label} | Severity ${item.sev}${item.auto?' (live)':''}`);
+  renderHeap();
+}
+
+function renderHeap() {
+  const q = document.getElementById('heapQueue');
+  const l = document.getElementById('heapLog');
+
+  if (!heapArr.length) {
+    q.innerHTML = '<div class="heap-empty"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.4"><circle cx="8" cy="8" r="6"/><path d="M8 5v3M8 11v.5"/></svg>No active alerts</div>';
+  } else {
+    q.innerHTML = heapArr.map((item, i) => `
+      <div class="heap-item">
+        <div class="heap-circle ${item.cls}">
+          <div>${item.node}</div>
+          <div>${item.label}</div>
+        </div>
+        <div class="heap-sev">Sev ${item.sev}</div>
+      </div>
+      ${i < heapArr.length-1 ? '<div class="heap-arrow">→</div>' : ''}
+    `).join('');
+  }
+
+  if (!heapLog.length) {
+    l.innerHTML = '<div style="font-size:12px; color:var(--text3);">No alerts processed yet</div>';
+  } else {
+    l.innerHTML = heapLog.slice(0,5).map(e =>
+      `<div class="heap-log-item">${e}</div>`
+    ).join('');
+  }
+}
+
+// ── CN comparison bars ────────────────────────────────────
+function initCompareBars() {
+  const ranges = [
+    { label:'LoRa', val:100, color:'#2D7DD2', display:'10 km' },
+    { label:'WiFi', val:10,  color:'#D97706', display:'100 m'  },
+    { label:'BT',   val:1,   color:'#DC2626', display:'10 m'   },
+    { label:'GSM',  val:100, color:'#7C3AED', display:'∞ km'   },
+  ];
+  const powers = [
+    { label:'LoRa', val:5,   color:'#16A34A', display:'~20mW'  },
+    { label:'WiFi', val:80,  color:'#D97706', display:'~400mW' },
+    { label:'BT',   val:30,  color:'#2D7DD2', display:'~50mW'  },
+    { label:'GSM',  val:100, color:'#DC2626', display:'~1W'    },
+  ];
+
+  function render(id, items) {
+    document.getElementById(id).innerHTML = items.map(item => {
+      let html = `
+        <div class="cbar-row">
+          <div class="cbar-label">${item.label}</div>
+          <div class="cbar-track">
+            <div class="cbar-fill" style="width:0%; background:${item.color};" data-w="${item.val}"></div>
+          </div>
+          <div class="cbar-val">${item.display}</div>
+        </div>
+      `;
+      if (item.label === 'GSM') {
+        html += `
+          <div style="font-size: 10px; color: var(--text3); margin-top: -6px; margin-bottom: 4px; padding-left: 90px; font-style: italic;">
+            requires cellular tower infrastructure
+          </div>
+        `;
+      }
+      return html;
+    }).join('');
+    setTimeout(() => {
+      document.querySelectorAll(`#${id} .cbar-fill`).forEach(el => {
+        el.style.width = el.dataset.w + '%';
+      });
+    }, 100);
+  }
+
+  render('rangeBars', ranges);
+  render('powerBars', powers);
+}
+
+// ── Packet flow animation ─────────────────────────────────
+function animatePacket() {
+  const flow = document.getElementById('packetFlow');
+  if (!flow) return;
+
+  const existing = flow.querySelectorAll('.pf-dot');
+  existing.forEach(d => d.remove());
+
+  const dot  = document.createElement('div');
+  dot.className = 'pf-dot';
+  dot.style.left = '76px';
+  dot.style.background = liveData.status === 'FAULT' ? '#DC2626' : '#2D7DD2';
+  flow.appendChild(dot);
+
+  setTimeout(() => {
+    dot.style.transition = 'left 1.4s linear, opacity 1.4s ease';
+    dot.style.left = 'calc(100% - 76px)';
+  }, 20);
+}
+
+function startPacketAnimation() {
+  animatePacket();
+  setInterval(animatePacket, 1500);
+}
+
+// ── PDR experiment ────────────────────────────────────────
+function setPDR(pdr, label) {
+  const det = pdr * 0.97;
+  document.getElementById('pdrVal').textContent = (pdr*100).toFixed(0) + '%';
+  document.getElementById('detVal').textContent = (det*100).toFixed(0) + '%';
+  document.getElementById('pdrFormula').textContent = `P = 1−(1−${pdr})¹ = ${(pdr*100).toFixed(0)}%`;
+
+  // Packet dots
+  const total = 20, recv = Math.round(total * pdr);
+  const container = document.getElementById('pdrPackets');
+  container.innerHTML = '';
+  for (let i = 0; i < recv; i++) {
+    const d = document.createElement('div');
+    d.style.cssText = 'width:12px;height:12px;border-radius:50%;background:#16A34A;display:inline-block;margin:2px;transition:all 0.3s;animation:fadeUp 0.2s ease ' + (i*0.03) + 's both;opacity:0;';
+    d.style.animationFillMode = 'both';
+    container.appendChild(d);
+    setTimeout(() => d.style.opacity = '1', i * 30);
+  }
+  for (let i = 0; i < total-recv; i++) {
+    const d = document.createElement('div');
+    d.style.cssText = 'width:12px;height:12px;border-radius:50%;background:#FCA5A5;display:inline-block;margin:2px;';
+    container.appendChild(d);
+  }
+}
+
+// ── History table ─────────────────────────────────────────
+function updateHistory() {
+  const body = document.getElementById('histBody');
+  body.innerHTML = [...liveData.history].reverse().map(h => `
+    <tr class="${h.status.toLowerCase()}-row">
+      <td>${h.time}</td>
+      <td>${h.rms}</td>
+      <td>${h.spikes}</td>
+      <td>${h.fault_prob}%</td>
+      <td>${h.temperature !== null && h.temperature !== undefined ? h.temperature+'°C' : '—'}</td>
+      <td>${h.current !== null && h.current !== undefined ? h.current+'A' : '—'}</td>
+      <td>
+        <span class="status-chip ${h.status.toLowerCase()}">
+          ${h.status==='FAULT'?'⚠':h.status==='NORMAL'?'✓':'○'} ${h.status}
+        </span>
+      </td>
+    </tr>
+  `).join('');
+}
+
+// ── CN stats ──────────────────────────────────────────────
+function updateCNStats() {
+  document.getElementById('cnTotal').textContent  = liveData.total_count || '—';
+  document.getElementById('cnFaults').textContent = liveData.fault_count || '—';
+  document.getElementById('cnNormal').textContent = liveData.normal_count || '—';
+}
+
+// ── Tab navigation ────────────────────────────────────────
+function showDMTab(id, btn) {
+  document.querySelectorAll('[id^="dm-"]').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('#dm .tab-pill').forEach(b => b.classList.remove('active'));
+  document.getElementById('dm-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'graph') drawGraph();
+  if (id === 'prob')  updateProbTable();
+}
+
+function showCNTab(id, btn) {
+  document.querySelectorAll('[id^="cn-"]').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('#cn .tab-pill').forEach(b => b.classList.remove('active'));
+  document.getElementById('cn-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── Init ──────────────────────────────────────────────────
+initNeuronGrid();
+initWindowGrid();
+initBitGrid();
+initCompareBars();
+initPDRChart();
+updateProbTable();
+setPDR(0.98, '10m');
+startPacketAnimation();
+
+// Delayed graph init (needs layout)
+setTimeout(initGraph, 200);
+
+// Start polling
+fetchData();
+setInterval(fetchData, 500);
+</script>
+</body>
+</html>
